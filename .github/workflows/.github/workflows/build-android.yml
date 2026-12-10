@@ -1,0 +1,55 @@
+name: Gerar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apocalipse_zumbi_godot_base.zip"
+      - ".github/workflows/build-android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Baixar arquivos
+        uses: actions/checkout@v4
+
+      - name: Extrair projeto
+        run: |
+          apt-get update
+          apt-get install -y unzip
+          unzip -o apocalipse_zumbi_godot_base.zip -d source
+
+      - name: Preparar exportação
+        run: |
+          cd source/apocalipse_zumbi_godot
+          mkdir -p build
+          cat > export_presets.cfg <<'EOF'
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          export_filter="all_resources"
+          export_path="build/apocalipse-zumbi.apk"
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          architectures/arm64-v8a=true
+          package/unique_name="com.apocalipse.zumbi"
+          EOF
+
+      - name: Gerar APK
+        run: |
+          cd source/apocalipse_zumbi_godot
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-debug "Android" build/apocalipse-zumbi.apk
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apocalipse-zumbi-android
+          path: source/apocalipse_zumbi_godot/build/apocalipse-zumbi.apk
